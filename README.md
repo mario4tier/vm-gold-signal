@@ -8,7 +8,7 @@ XAU/USD decision-support system (manual execution only: it never trades). Design
 - pnpm 10 (`packageManager` in `package.json`)
 - Docker (database integration tests, from phase B2; Testcontainers starts its own throw-away `pgvector/pgvector:pg17` container on a random port and does not touch other containers)
 
-## Run it on your PC with live data
+## Run it on your PC with live data.
 
 This starts the whole system on your own PC, in Docker: the real worker on the real feed (Biquote), the API, and the web app, at **https://localhost:18443**. Nothing else on the PC is touched: it has its own Docker project (`vmgs-local`) and uses only the ports 18080, 18443 and 15432 on `127.0.0.1`, so nobody else on your network can see it.
 
@@ -20,7 +20,7 @@ This starts the whole system on your own PC, in Docker: the real worker on the r
 2. `pnpm install` (the history import needs it).
 3. Optional, for a full chart at once: put the HistData zips in `data/histdata/` (how: `docs/06_Phases_and_Setup.md`, "HistData download and import"). Without them the system works too, but the chart fills only as live candles arrive and the engine needs about a day of live data before it can think.
 
-### First time
+### First time.
 
 Start Docker Desktop and wait until it says the engine is running. Then, one after the other:
 
@@ -33,7 +33,7 @@ pnpm local open      # opens https://localhost:18443
 
 The browser warns about the certificate (Caddy made it for this PC only): choose Advanced, then Proceed to localhost. Log in with the user `owner` and the password of the second command.
 
-### Every day
+### Every day.
 
 Start Docker Desktop, then:
 
@@ -65,7 +65,7 @@ When you are done: `pnpm local down` (stops everything and keeps all data).
 
 This is for looking at the system and recording data on your PC. To run it all the time and for free, see the next section; a server of your own (always on, with a real certificate, backups and Telegram) is `deploy/README.md`.
 
-## Run it 24/7 for free (Aiven + Render)
+## Run it 24/7 for free (Aiven + Render).
 
 No card, nothing to pay. The data is in a free PostgreSQL on **Aiven**; the worker, the API and the website run together in one free **Render** web service; **UptimeRobot** keeps the service awake and **Healthchecks.io** and **Telegram** tell you when something stops. The full guide, with what was measured and what is not verified, is [`deploy/FREE_HOSTING.md`](deploy/FREE_HOSTING.md). The commands on your PC (one terminal, in this folder):
 
