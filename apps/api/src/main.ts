@@ -8,6 +8,8 @@ import { Limiter } from './auth/limiter';
 import { PostgresAuthStore } from './auth/postgresStore';
 import { AuthPurge } from './auth/purge';
 import { AuthService } from './auth/service';
+import { PostgresReadinessReader } from './health/readiness';
+import { WATCHDOG_DEFAULTS, WorkerWatchdog } from './health/watchdog';
 import { apiLoggerOptions } from './logging';
 import { registerApiRoutes } from './routes';
 
@@ -58,10 +60,12 @@ async function main(): Promise<void> {
   const purge = new AuthPurge({ store, log });
 
   let stopping = false;
+  let watchdog: WorkerWatchdog | null = null;
   const stop = (signal: string) => {
     if (stopping) return;
     stopping = true;
     log('info', 'the api is stopping', { signal });
+    watchdog?.stop();
     purge.stop();
     void app
       .close()
@@ -95,10 +99,25 @@ async function main(): Promise<void> {
   await service.warmUp();
   await app.listen({ host: '0.0.0.0', port: env.API_PORT });
   purge.start();
+  // The container of the free host runs the worker next to this process: when the worker is silent the container is ended
+  // (`entry.sh` stops everything when one process ends) and the host starts it again.
+  if (env.VMGS_ROLE === 'both') {
+    watchdog = new WorkerWatchdog({
+      reader: new PostgresReadinessReader(pool),
+      now: Date.now,
+      ...WATCHDOG_DEFAULTS,
+      onDead: () => {
+        process.exit(1);
+      },
+      log,
+    });
+    watchdog.start();
+  }
   log('info', 'the api is listening', {
     port: env.API_PORT,
     siteOrigin: siteOriginOf(env),
     trustedProxyHops: env.API_TRUSTED_PROXY_HOPS,
+    workerWatchdog: watchdog !== null,
   });
 }
 

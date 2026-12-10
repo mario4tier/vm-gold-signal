@@ -42,12 +42,22 @@ import { RecorderWorker } from './recorder';
 import { PostgresReportStore } from './reports/postgresStore';
 import { ReportScheduler } from './reports/scheduler';
 import { PostgresRollupStore } from './rollups/postgres';
+import { endAfter, stopAll } from './shutdown';
 import { TelegramBot } from './telegram/bot';
 import { TelegramClient } from './telegram/client';
 import { PostgresBotStore } from './telegram/postgresBotStore';
 import { TelegramTransport } from './telegram/transport';
 
 type StopReason = 'signal' | 'fatal';
+
+/** A part of the worker that has not stopped after this long is left behind, and the next one is stopped. */
+const STEP_TIMEOUT_MS = 8_000;
+/** After this long the process is ended whatever still runs (a host sends SIGKILL some seconds after SIGTERM anyway). */
+const EXIT_DEADLINE_MS = 30_000;
+
+const endProcess = (code: number): void => {
+  process.exit(code);
+};
 
 function log(
   level: 'info' | 'error',
@@ -414,25 +424,34 @@ async function main(): Promise<void> {
     });
     const reason = await stopRequested;
     if (reason === 'fatal') process.exitCode = 1;
-    // A worker that is being stopped must not tell the check that it is unwell.
-    await pinger?.stop();
-    await loop.stop();
-    await reports.stop();
-    await maintenance.stop();
-    await moves.stop();
-    await impactMeasurer.stop();
-    await newsWatcher.stop();
-    await newsAlerts.stop();
-    await newsPoller.stop();
-    await calendarAlerts.stop();
-    await calendarPoller.stop();
-    await bot?.stop();
-    await health.stop();
-    await worker.stop();
-    await tracker.stop().catch(() => undefined);
-    await sender.stop();
+    // From here the process is ended after a deadline whatever still runs (see `endAfter`).
+    endAfter(EXIT_DEADLINE_MS, endProcess, log);
+    // Every part stops on its own: one that fails or hangs does not leave the parts after it running.
+    const failed = await stopAll(
+      [
+        // A worker that is being stopped must not tell the check that it is unwell.
+        { name: 'pinger', stop: () => pinger?.stop() ?? Promise.resolve() },
+        { name: 'decision loop', stop: () => loop.stop() },
+        { name: 'reports', stop: () => reports.stop() },
+        { name: 'maintenance', stop: () => maintenance.stop() },
+        { name: 'market moves', stop: () => moves?.stop() ?? Promise.resolve() },
+        { name: 'impact measurer', stop: () => impactMeasurer.stop() },
+        { name: 'news watcher', stop: () => newsWatcher.stop() },
+        { name: 'news alerts', stop: () => newsAlerts.stop() },
+        { name: 'news poller', stop: () => newsPoller.stop() },
+        { name: 'calendar alerts', stop: () => calendarAlerts.stop() },
+        { name: 'calendar poller', stop: () => calendarPoller.stop() },
+        { name: 'telegram bot', stop: () => bot?.stop() ?? Promise.resolve() },
+        { name: 'health watcher', stop: () => health.stop() },
+        { name: 'recorder', stop: () => worker.stop() },
+        { name: 'outcome tracker', stop: () => tracker.stop() },
+        { name: 'sender', stop: () => sender.stop() },
+      ],
+      { stepTimeoutMs: STEP_TIMEOUT_MS, log },
+    );
     log('info', 'record-only worker stopped', {
       reason,
+      notStopped: failed,
       stats: worker.stats,
       tracker: tracker.stats,
       sender: sender.stats,
@@ -449,9 +468,17 @@ async function main(): Promise<void> {
   }
 }
 
-void main().catch((error: unknown) => {
-  log('error', 'record-only worker could not start', {
-    error: error instanceof Error ? error.message : String(error),
+// The process ends when `main` is done, whatever handle (a timer, a socket) a part left behind, and a worker that failed
+// to start or to stop ends after the deadline: a process that is alive but does nothing is never restarted by the host, and
+// the website next to it (VMGS_ROLE=both) would go on answering while nothing is recorded.
+void main()
+  .catch((error: unknown) => {
+    log('error', 'record-only worker could not start', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    process.exitCode = 1;
+    endAfter(EXIT_DEADLINE_MS, endProcess, log);
+  })
+  .finally(() => {
+    endProcess(typeof process.exitCode === 'number' ? process.exitCode : 0);
   });
-  process.exitCode = 1;
-});

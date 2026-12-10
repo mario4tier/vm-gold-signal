@@ -81,6 +81,15 @@ describe('apiEnvSchema', () => {
     expect(problems(apiEnvSchema, { ...api, PUBLIC_HOST: '' })).toHaveLength(1);
   });
 
+  it('knows the role of the container, which is only there when the host sets it', () => {
+    expect(parseEnv(apiEnvSchema, api).VMGS_ROLE).toBeUndefined();
+    expect(parseEnv(apiEnvSchema, { ...api, VMGS_ROLE: '' }).VMGS_ROLE).toBeUndefined();
+    for (const role of ['worker', 'site', 'both']) {
+      expect(parseEnv(apiEnvSchema, { ...api, VMGS_ROLE: role }).VMGS_ROLE).toBe(role);
+    }
+    expect(problems(apiEnvSchema, { ...api, VMGS_ROLE: 'api' })).toHaveLength(1);
+  });
+
   it('rejects a host with a scheme or path', () => {
     expect(
       problems(apiEnvSchema, { ...api, PUBLIC_HOST: 'https://vmgs.duckdns.org' }),

@@ -140,13 +140,14 @@ bot is linked to. Until you press Start in it, its messages wait and are tried a
 
 ## 3. When something stops
 
-| What happens                                  | What you see                                                                              | What to do                                                                                                                                                                           |
-| --------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Render restarts the service (or you deploy)   | A gap of about two minutes; the engine says it recovers from a data gap for about an hour | Nothing. The worker starts again by itself.                                                                                                                                          |
-| Render puts the service to sleep              | `pnpm aiven status` says NOT ALIVE; UptimeRobot mails                                     | Open the address once (it wakes in about a minute). If it keeps happening, check that the UptimeRobot monitor is up and the interval is 5 minutes.                                   |
-| The Aiven database is restarted (maintenance) | The worker stops with it; Render starts the container again                               | Look at **Maintenance** on the Aiven page for the window (in the run: Tuesdays after 21:29 UTC). The worker was heard from again about 30 s after a database restart on the test PC. |
-| The feed is cut                               | Telegram feed alert; the worker stays up and records the incident                         | Nothing; it closes the incident when prices return.                                                                                                                                  |
-| Render suspends or stops the service          | NOT ALIVE for good; an e-mail from Render                                                 | Read the mail. Run the worker on your PC meanwhile (section 4).                                                                                                                      |
+| What happens                                  | What you see                                                                              | What to do                                                                                                                                                                                                               |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Render restarts the service (or you deploy)   | A gap of about two minutes; the engine says it recovers from a data gap for about an hour | Nothing. The worker starts again by itself.                                                                                                                                                                              |
+| Render puts the service to sleep              | `pnpm aiven status` says NOT ALIVE; UptimeRobot mails                                     | Open the address once (it wakes in about a minute). If it keeps happening, check that the UptimeRobot monitor is up and the interval is 5 minutes.                                                                       |
+| The Aiven database is restarted (maintenance) | The worker stops with it; Render starts the container again                               | Look at **Maintenance** on the Aiven page for the window (in the run: Tuesdays after 21:29 UTC). The worker was heard from again about 30 s after a database restart on the test PC.                                     |
+| The feed is cut                               | Telegram feed alert; the worker stays up and records the incident                         | Nothing; it closes the incident when prices return.                                                                                                                                                                      |
+| Render suspends or stops the service          | NOT ALIVE for good; an e-mail from Render                                                 | Read the mail. Run the worker on your PC meanwhile (section 4).                                                                                                                                                          |
+| The website answers but the worker is silent  | The page shows FEED DISCONNECTED, `/api/v1/health/ready` says `not_ready`                 | Since 10 Dec 2026 the website ends the container after 5 minutes of silence and Render starts it again (section 7). Read the line "the worker is not running" in the Render log. If it does not heal, **Manual Deploy**. |
 
 A minute in which no worker ran has no ticks and stays a gap. It can be filled only from the HistData files
 (`pnpm aiven import`), and only when a file that covers it exists: the feed has no replay of old ticks.
@@ -177,21 +178,21 @@ instead of `render-vars.txt`.
 
 The lines of `render-vars.txt`. Any host that runs the image of the root `Dockerfile` takes the same variables.
 
-| Variable                                      | Value and meaning                                                                                                                                |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `VMGS_ROLE`                                   | `worker` (the default), `site` (api and website) or `both`. `entry.sh` starts what the role says; a process that ends stops the container.       |
-| `PORT`                                        | The port of the website (`both`, `site`: Render uses 10000) or of the health page of the worker (`worker`).                                      |
-| `NODE_ENV`, `LOG_LEVEL`                       | `production`, `info`.                                                                                                                            |
-| `FEED_PROVIDER`, `FEED_SYMBOLS`               | `biquote`, `XAUUSD,DXY,XAGUSD`.                                                                                                                  |
-| `DATABASE_URL_WORKER`, `DATABASE_URL_API`     | The Aiven URL with the role `vmgs_worker` or `vmgs_api` and its password, `?sslmode=require`.                                                    |
-| `DATABASE_CA_PEM`                             | The text of `ca.pem` (one line; `\n` for the line breaks is fine). The connection is verified against it.                                        |
-| `DATABASE_POOL_MAX`                           | Connections per program (1 to 20). 5 for `both`: the api and the worker stay under the 20 of the free database, with room for you.               |
-| `DB_SOFT_LIMIT_GB`                            | The size the database should stay under, in GB (default 10). **0.8 for the free Aiven plan (1 GB).** The size guard and the System gauge use it. |
-| `APP_ENCRYPTION_KEY`                          | 32 random bytes in hex. The second step of the login is encrypted with it: it is made once and never changed (losing it: `owner:totp-off`).      |
-| `API_TRUSTED_PROXY_HOPS`                      | `2`: Caddy and the proxy of the host (`deploy/Caddyfile.site`).                                                                                  |
-| `TELEGRAM_BOT_TOKEN`, `HEALTHCHECKS_PING_URL` | Optional: without the token no Telegram message is sent; without the URL nothing is pinged.                                                      |
-| `TELEGRAM_ALERT_BOT_TOKEN`                    | Optional: a second bot for what is not a signal (section 2.8). Needs `TELEGRAM_BOT_TOKEN`; press Start in the alert bot once.                    |
-| `PUBLIC_HOST`                                 | Only for a host that is not Render: the public name of the website. On Render it comes from `RENDER_EXTERNAL_HOSTNAME`.                          |
+| Variable                                      | Value and meaning                                                                                                                                                                                                             |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VMGS_ROLE`                                   | `worker` (the default), `site` (api and website) or `both`. `entry.sh` starts what the role says; a process that ends stops the container. With `both` the api also ends itself when the worker's heartbeat is 5 minutes old. |
+| `PORT`                                        | The port of the website (`both`, `site`: Render uses 10000) or of the health page of the worker (`worker`).                                                                                                                   |
+| `NODE_ENV`, `LOG_LEVEL`                       | `production`, `info`.                                                                                                                                                                                                         |
+| `FEED_PROVIDER`, `FEED_SYMBOLS`               | `biquote`, `XAUUSD,DXY,XAGUSD`.                                                                                                                                                                                               |
+| `DATABASE_URL_WORKER`, `DATABASE_URL_API`     | The Aiven URL with the role `vmgs_worker` or `vmgs_api` and its password, `?sslmode=require`.                                                                                                                                 |
+| `DATABASE_CA_PEM`                             | The text of `ca.pem` (one line; `\n` for the line breaks is fine). The connection is verified against it.                                                                                                                     |
+| `DATABASE_POOL_MAX`                           | Connections per program (1 to 20). 5 for `both`: the api and the worker stay under the 20 of the free database, with room for you.                                                                                            |
+| `DB_SOFT_LIMIT_GB`                            | The size the database should stay under, in GB (default 10). **0.8 for the free Aiven plan (1 GB).** The size guard and the System gauge use it.                                                                              |
+| `APP_ENCRYPTION_KEY`                          | 32 random bytes in hex. The second step of the login is encrypted with it: it is made once and never changed (losing it: `owner:totp-off`).                                                                                   |
+| `API_TRUSTED_PROXY_HOPS`                      | `2`: Caddy and the proxy of the host (`deploy/Caddyfile.site`).                                                                                                                                                               |
+| `TELEGRAM_BOT_TOKEN`, `HEALTHCHECKS_PING_URL` | Optional: without the token no Telegram message is sent; without the URL nothing is pinged.                                                                                                                                   |
+| `TELEGRAM_ALERT_BOT_TOKEN`                    | Optional: a second bot for what is not a signal (section 2.8). Needs `TELEGRAM_BOT_TOKEN`; press Start in the alert bot once.                                                                                                 |
+| `PUBLIC_HOST`                                 | Only for a host that is not Render: the public name of the website. On Render it comes from `RENDER_EXTERNAL_HOSTNAME`.                                                                                                       |
 
 The Postgres side: three roles, one per program (`vmgs_worker`, `vmgs_api`, `vmgs_backup`), made by the migrations with the
 passwords of `pnpm aiven setup`.
@@ -236,6 +237,21 @@ ticks of the last 14 days exist only in the database.
   the worker writes wakes it at once) and its statements are prepared. Measured on the real database over 3 minutes
   each, the worker sent 6.4 KB/s before (0.56 GB a day) and 1.1 KB/s after (0.10 GB a day). To watch it: Render, Billing,
   Monthly included usage. The ticks (about 0.4 KB/s) are what is left, with the other polls of the worker.
+- **A worker that was silent for 19 hours while the website answered (9-10 Dec 2026).** The worker's heartbeat and last tick
+  were from 9 Dec 14:37 UTC; on 10 Dec 15:11 IST the page showed FEED DISCONNECTED and `/api/v1/health/ready` said
+  `not_ready`, while the provider was fine (a listener on the Biquote hub got 59 quotes in 25 s). The day before, the worker
+  had been silent from 09:58 to 13:36 UTC until a redeploy. `entry.sh` stops the container when a process ends, so the worker
+  had not ended; the Render log was not read, so the first cause is **not proven**. What the code allowed: a worker stopped by
+  a fatal error ran its parts' `stop()` one after another with a bare `await`, so the first one that failed or hung left every
+  later part running (their timers kept the process alive), nothing called `process.exit`, and a start that failed halfway
+  left the feed and the timers running. Render's health check is on `/`, which the website answers whatever the worker does.
+  The fix has two layers: (1) the worker stops each part on its own with a time limit (`stopAll`, 8 s), is ended after 30 s
+  whatever still runs (`endAfter`) and ends the process when `main` is done or failed (`apps/worker/src/shutdown.ts`); (2) with
+  `VMGS_ROLE=both` the api watches the heartbeat and ends itself when it is older than 5 minutes (or the database cannot be read
+  for 5 minutes), after 6 minutes of grace for a new container, which stops the container and makes Render start it again
+  (`apps/api/src/health/watchdog.ts`). The second layer does not depend on the cause. After a restart by the watchdog the log
+  line "the worker is not running: the container is restarted" has the reason. A database that is down for long makes the
+  container restart every 6 to 11 minutes until it is back: noisy, harmless. Unit tests with a fake clock; not tried on Render.
 - **An entry alert that was never sent (1 Dec 2026, 23:30 IST).** The signal was made at 18:00:03 UTC, but the outbox row
   was never claimed (0 attempts) and expired after its 3 minutes; a market-spike alert made 90 seconds later was sent 7.6
   minutes late. The rest of the worker went on (the ticks came with a latency of 1.4 s at most), so one loop waited on

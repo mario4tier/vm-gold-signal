@@ -87,6 +87,9 @@ export const apiEnvSchema = z
     DATABASE_URL_API: postgresUrl('vmgs_api'),
     APP_ENCRYPTION_KEY: encryptionKey,
     VAPID_PUBLIC_KEY: vapidPublicKey.optional(),
+    // What the container runs (`deploy/scripts/entry.sh`). With `both` the api watches the worker next to it and ends the
+    // container when the worker is silent, so that the host starts it again.
+    VMGS_ROLE: z.enum(['worker', 'site', 'both']).optional(),
   })
   .check((ctx) => {
     const { NODE_ENV, SITE_ORIGIN } = ctx.value;
