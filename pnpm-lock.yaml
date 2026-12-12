@@ -218,6 +218,9 @@ importers:
 
   packages/core:
     devDependencies:
+      ta-lib:
+        specifier: 0.8.4
+        version: 0.8.4
       trading-signals:
         specifier: 8.3.0
         version: 8.3.0
@@ -2535,6 +2538,10 @@ packages:
 
   strnum@2.5.1:
     resolution: {integrity: sha512-UM4nTLWzQiDBseVxUGxN0wJzIk0UU89Qi7pKXz9qISo+lhviJikTuikBsK/oFRlpvYHvSdz0TVoLyQ+sEpYwxA==}
+
+  ta-lib@0.8.4:
+    resolution: {integrity: sha512-PAyDeaQMaDdgJE4ljg/Y3jD/wUdaajIIR+UaMdyCW+hCl72Seae3Od+gQvQ4aO39bzXQ3/iD0Aq7b4iuhnn6Wg==}
+    engines: {node: '>=22.12.0'}
 
   tabbable@6.5.0:
     resolution: {integrity: sha512-wieBHXygIm7OyQOu5hQlkk62/WyCFYGlWg7L6/ZCUZwx0o398Zkn4pVmMyfYhfMG8kGrj/Krt8eIk6UKC6VzwA==}
@@ -5064,6 +5071,8 @@ snapshots:
   strnum@2.5.1:
     dependencies:
       anynum: 1.0.1
+
+  ta-lib@0.8.4: {}
 
   tabbable@6.5.0: {}
 

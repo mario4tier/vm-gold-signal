@@ -218,7 +218,7 @@ Re-query the registry at the start of B0 and pin exact versions in the lockfile.
 | Feed | `@microsoft/signalr` 10.0.11 (Biquote uses a SignalR hub, not a plain WebSocket). `ws` 8.22.0 is a dev dependency of `packages/feed` only: it runs the local fake SignalR server of the adapter tests |
 | Alerts | Telegram through a thin typed client on native `fetch` (sendMessage, getUpdates long polling, `retry_after` handling; `grammy` was rejected because it pulls legacy `node-fetch@2`), `web-push` 3.6.7 (old but verified: VAPID and payload encryption work on Node 22 and 24; isolated behind an interface) |
 | Auth | `@node-rs/argon2` 2.2.2 (Argon2id, prebuilt binaries including linux-arm64; the `argon2` package needs an install script that pnpm blocks), `otplib` 13.5.0 |
-| Test | Vitest 5.0.5, `@testcontainers/postgresql` 12.2.1, Playwright 1.64.1, `@axe-core/playwright` 4.14.0, `trading-signals` 8.3.0 (independent oracle for indicator tests only) |
+| Test | Vitest 5.0.5, `@testcontainers/postgresql` 12.2.1, Playwright 1.64.1, `@axe-core/playwright` 4.14.0, `trading-signals` 8.3.0 and `ta-lib` 0.8.4 (independent oracles for indicator tests only) |
 | Lint | ESLint 10.13 with `typescript-eslint` 8.72 (type-aware), `eslint-plugin-react-hooks` 7.1.1, Prettier 3.9. `eslint-plugin-jsx-a11y` is not used (it does not support ESLint 10); accessibility is covered by axe tests |
 | Proxy | Caddy 2 |
 | Other | `fast-xml-parser` 5.11.2 (RSS; must use `htmlEntities: true`, otherwise `&#39;` stays undecoded), `fflate` 0.8.3 (HistData zip files), `tsx` 4.23.15, `@types/node` 24 (not the newest 26, to match the runtime). No date library: `Intl` handles IANA zones and DST (verified for America/New_York and Asia/Kolkata) |
